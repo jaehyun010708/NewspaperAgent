@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Daily Brief</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        [hidden] { display: none !important; }
+
+        body {
+            margin: 0;
+            background: #efeee8;
+            color: #262920;
+            font-family: Georgia, "Noto Serif KR", serif;
+        }
+
+        main {
+            max-width: 680px;
+            margin: 48px auto;
+            padding: 40px;
+            background: #fdfcf8;
+        }
+
+        h1 {
+            margin: 0 0 28px;
+            padding-bottom: 18px;
+            border-bottom: 5px double #343a30;
+            text-align: center;
+            font-size: 44px;
+        }
+
+        label { display: block; margin-bottom: 10px; font-weight: bold; }
+
+        .row { display: flex; align-items: flex-start; gap: 10px; }
+
+        textarea, button, .button {
+            padding: 12px 16px;
+            border: 1px solid #526246;
+            font: inherit;
+        }
+
+        textarea {
+            flex: 1;
+            min-width: 0;
+            background: white;
+            line-height: 1.5;
+            resize: none;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+        }
+
+        button, .button {
+            background: #526246;
+            color: white;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .button.secondary { background: transparent; color: #526246; }
+
+        button:disabled { opacity: .5; cursor: default; }
+
+        :focus-visible { outline: 3px solid #a3b58f; outline-offset: 2px; }
+
+        .hint { color: #66685e; font-size: 14px; }
+
+        #message { line-height: 1.7; }
+
+        #job { margin-top: 28px; border-top: 1px solid #b5b8a9; }
+
+        ul { margin: 0; padding: 0; list-style: none; }
+
+        li {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 0;
+            border-bottom: 1px solid #dddfd5;
+        }
+
+        li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+        li span:last-child { flex-shrink: 0; color: #66685e; }
+        li.success span:last-child { color: #3f6b38; }
+        li.failed span:last-child { color: #a03d2e; }
+
+        #links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+        @media (max-width: 700px) {
+            main { margin: 0; padding: 24px 20px; min-height: 100vh; }
+            h1 { font-size: 34px; }
+            .row { flex-direction: column; align-items: stretch; }
+            textarea { flex: none; width: 100%; }
+        }
+    </style>
+</head>
+
+<body>
+<main>
+    <h1>The Daily Brief</h1>
+
+    <form id="form">
+        <label for="topics">관심 있는 주제</label>
+        <div class="row">
+            <textarea id="topics" rows="1" placeholder="예: 반도체, 기후 변화, 프로야구" required autofocus></textarea>
+            <button id="submit">신문 만들기</button>
+        </div>
+        <p class="hint">쉼표로 구분해 최대 6개까지 입력하세요. 완성까지 몇 분 걸릴 수 있습니다.</p>
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <section id="job" hidden>
+        <ul id="articles"></ul>
+        <div id="links" hidden>
+            <a id="open" class="button" target="_blank">신문 보기</a>
+            <a id="download" class="button secondary">신문 내려받기</a>
+        </div>
+    </section>
+</main>
+
+<script>
+    const $ = id => document.getElementById(id);
+
+    const STAGES = {
+        writing: "기사를 작성하고 있습니다.",
+        editing: "편집장이 서문을 쓰고 있습니다.",
+        publishing: "신문을 발간하고 있습니다."
+    };
+
+    const REASONS = {
+        insufficient_sources: "출처 부족",
+        search_error: "검색 오류",
+        revision_limit_reached: "검수 미통과"
+    };
+
+    function articleLabel(article) {
+        if (article.status === "success") return "완료";
+        if (article.status === "failed") return "실패: " + (REASONS[article.reason] || article.reason);
+        return "진행 중";
+    }
+
+    function render(job) {
+        const running = job.status === "running";
+
+        $("submit").disabled = running;
+        $("job").hidden = false;
+
+        // 입력값이 HTML로 해석되지 않도록 textContent를 사용한다.
+        $("articles").replaceChildren(...job.articles.map(article => {
+            const li = document.createElement("li");
+            li.className = article.status;
+            for (const text of [article.topic, articleLabel(article)]) {
+                const span = document.createElement("span");
+                span.textContent = text;
+                li.append(span);
+            }
+            return li;
+        }));
+
+        $("message").textContent =
+            running ? STAGES[job.stage] :
+            job.status === "published" ? "신문이 완성되었습니다." :
+            job.status === "no_articles" ? "완성된 기사가 없어 발간하지 못했습니다. 다른 주제로 시도해보세요." :
+            `신문을 만드는 중 오류가 발생했습니다 (${job.error}). 서버 로그를 확인해주세요.`;
+
+        $("links").hidden = !job.url;
+        if (job.url) {
+            $("open").href = job.url;
+            $("download").href = job.download_url;
+        }
+    }
+
+    async function watch(id) {
+        while (true) {
+            try {
+                const response = await fetch(`/api/newspapers/${encodeURIComponent(id)}`);
+
+                if (response.status === 404) {
+                    history.replaceState(null, "", "/");
+                    $("message").textContent = "이전 작업을 찾을 수 없습니다. 서버가 재시작되었을 수 있습니다.";
+                    $("submit").disabled = false;
+                    return;
+                }
+
+                const job = await response.json();
+                render(job);
+                if (job.status !== "running") return;
+            } catch {
+                $("message").textContent = "서버에 연결할 수 없습니다. 다시 연결하는 중입니다.";
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    }
+
+    // 글이 길어지면 줄을 바꾸고 입력창 높이를 내용에 맞춘다.
+    function fitTopics() {
+        const box = $("topics");
+        box.style.height = "auto";
+        box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + "px";
+    }
+
+    $("topics").addEventListener("input", fitTopics);
+    window.addEventListener("resize", fitTopics);
+    fitTopics();
+
+    // Enter는 제출, Shift+Enter는 줄바꿈. 한글 조합 중의 Enter는 무시한다.
+    $("topics").addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            if (!$("submit").disabled) $("form").requestSubmit();
+        }
+    });
+
+    $("form").addEventListener("submit", async event => {
+        event.preventDefault();
+        $("submit").disabled = true;
+        $("message").textContent = "";
+
+        try {
+            const response = await fetch("/api/newspapers", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({topics: $("topics").value.split(/[,\n]/)})
+            });
+            const body = await response.json();
+
+            if (!response.ok) {
+                $("message").textContent = body.detail;
+                $("submit").disabled = false;
+                return;
+            }
+
+            // 새로고침해도 진행 상황을 이어서 볼 수 있도록 주소에 저장
+            history.replaceState(null, "", "#" + body.id);
+            render(body);
+            watch(body.id);
+        } catch {
+            $("message").textContent = "서버에 연결할 수 없습니다.";
+            $("submit").disabled = false;
+        }
+    });
+
+    if (location.hash.length > 1) {
+        $("submit").disabled = true;
+        watch(location.hash.slice(1));
+    }
+</script>
+</body>
+</html>

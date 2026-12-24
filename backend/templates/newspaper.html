@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>The Daily Brief | {{ date }}</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #efeee8;
+            color: #262920;
+            font-family: Georgia, "Noto Serif KR", serif;
+        }
+
+        .newspaper {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 40px;
+            background: #fdfcf8;
+        }
+
+        .masthead {
+            text-align: center;
+            font-size: 56px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            padding-bottom: 18px;
+            border-bottom: 5px double #343a30;
+        }
+
+        .edition-meta {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #b5b8a9;
+            color: #66685e;
+            font-family: sans-serif;
+            font-size: 14px;
+        }
+
+        .editor-note {
+            margin: 28px 0;
+            padding: 20px;
+            background: #e9ece2;
+            border-left: 4px solid #718263;
+        }
+
+        .editor-note h2 {
+            margin-top: 0;
+            font-size: 15px;
+            letter-spacing: 1px;
+            color: #526246;
+        }
+
+        .editor-note p {
+            margin-bottom: 0;
+            line-height: 1.8;
+        }
+
+        .lead-article {
+            padding-bottom: 28px;
+            border-bottom: 2px solid #343a30;
+            margin-bottom: 28px;
+        }
+
+        .lead-article h2 {
+            font-size: 38px;
+            line-height: 1.4;
+            margin: 12px 0;
+        }
+
+        .article-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 28px;
+        }
+
+        .article-card {
+            border-bottom: 1px solid #c5c7bc;
+            padding-bottom: 24px;
+            min-width: 0;
+        }
+
+        .article-card h2 {
+            font-size: 25px;
+            line-height: 1.5;
+            margin: 10px 0;
+        }
+
+        .article-image {
+            width: 100%;
+            aspect-ratio: 3 / 2;
+            object-fit: cover;
+            display: block;
+        }
+
+        .image-caption {
+            text-align: center;
+            font-family: sans-serif;
+            font-size: 11px;
+            color: #888;
+            margin-top: 7px;
+        }
+
+        .topic {
+            color: #526246;
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 16px;
+        }
+
+        .summary {
+            font-size: 16px;
+            line-height: 1.85;
+            color: #66685e;
+        }
+
+        .headline-link {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .headline-link:hover {
+            color: #52734c;
+        }
+
+        .article-meta {
+            margin-top: 15px;
+            font-family: sans-serif;
+            font-size: 13px;
+            color: #77776d;
+        }
+
+        .read-more {
+            display: inline-block;
+            margin-top: 15px;
+            color: #52734c;
+            font-family: sans-serif;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .read-more:hover {
+            text-decoration: underline;
+        }
+
+        footer {
+            margin-top: 35px;
+            padding-top: 20px;
+            border-top: 4px double #343a30;
+            text-align: center;
+            color: #888;
+            font-family: sans-serif;
+            font-size: 12px;
+            line-height: 1.8;
+        }
+
+        @media (max-width: 700px) {
+
+            .newspaper {
+                margin: 0;
+                padding: 20px;
+            }
+
+            .masthead {
+                font-size: 36px;
+            }
+
+            .article-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .lead-article h2 {
+                font-size: 28px;
+            }
+        }
+
+        @media print {
+
+            body {
+                background: white;
+            }
+
+            .newspaper {
+                margin: 0;
+                padding: 15px;
+                max-width: none;
+            }
+
+            .article-card {
+                break-inside: avoid;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="newspaper">
+
+    <header class="masthead">
+        The Daily Brief
+    </header>
+
+    <div class="edition-meta">
+        <span>{{ date }}</span>
+        <span>{{ article_count }} Articles</span>
+    </div>
+
+    <section class="editor-note">
+
+        <h2>EDITOR'S NOTE</h2>
+
+        <p>{{ editor_note }}</p>
+
+    </section>
+
+    {% macro render_article(article, class_name) %}
+
+    <article class="{{ class_name }}">
+
+        {% if article.image_path %}
+
+        <a href="{{ article.article_path }}">
+
+            <img
+                class="article-image"
+                src="{{ article.image_path }}"
+                alt="기사 주제의 AI 생성 삽화"
+            >
+
+        </a>
+
+        <div class="image-caption">
+            AI 생성 삽화 · AI Illustration
+        </div>
+
+        {% endif %}
+
+        <div class="topic">
+            {{ article.topic }}
+        </div>
+
+        <h2>
+            <a class="headline-link"
+               href="{{ article.article_path }}">
+
+                {{ article.title }}
+
+            </a>
+        </h2>
+
+        <p class="summary">
+            {{ article.summary }}
+        </p>
+
+        <div class="article-meta">
+            예상 {{ article.reading_time }}분 읽기
+        </div>
+
+        <a class="read-more"
+           href="{{ article.article_path }}">
+
+            기사 전문 읽기 →
+
+        </a>
+
+    </article>
+
+    {% endmacro %}
+
+    {% if articles %}
+
+        {{ render_article(articles[0], "lead-article") }}
+
+        <section class="article-grid">
+
+            {% for article in articles[1:] %}
+
+                {{ render_article(article, "article-card") }}
+
+            {% endfor %}
+
+        </section>
+
+    {% endif %}
+
+    <footer>
+        The Daily Brief<br>
+
+        AI가 수집한 출처를 기반으로 작성한 개인 맞춤형 신문입니다.
+        중요한 사실은 원본 출처를 확인해 주세요.
+    </footer>
+
+</div>
+
+</body>
+
+</html>
